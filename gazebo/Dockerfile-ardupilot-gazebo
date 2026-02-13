@@ -1,0 +1,40 @@
+FROM gazebo-harmonic:latest AS base
+
+# Based on the install instructions found at:
+# https://ardupilot.org/dev/docs/sitl-with-gazebo.html
+
+WORKDIR /
+
+RUN mkdir -p ardupilot/work
+
+WORKDIR ardupilot/work
+
+RUN apt-get install --no-install-recommends -y \
+	libopencv-dev \
+	libgstreamer1.0-dev \
+	libgstreamer-plugins-base1.0-dev\
+	gstreamer1.0-plugins-bad\
+	gstreamer1.0-libav\
+	gstreamer1.0-gl\
+	rapidjson-dev
+
+
+RUN git clone https://github.com/ArduPilot/ardupilot_gazebo.git
+
+ENV GZ_VERSION=harmonic
+
+WORKDIR ardupilot_gazebo
+
+RUN mkdir build
+
+WORKDIR build
+
+RUN /bin/bash -c "cmake .. -DCMAKE_BUILD_TYPE=RelWithDebInfo"
+RUN make -j4
+
+ENV GZ_SIM_SYSTEM_PLUGIN_PATH=/ardupilot/work/ardupilot_gazebo/build:$GZ_SIM_SYSTEM_PLUGIN_PATH
+ENV GZ_SIM_RESOURCE_PATH=/ardupilot/work/ardupilot_gazebo/models:$HOME/gz_ws/src/ardupilot_gazebo/worlds:$GZ_SIM_RESOURCE_PATH
+
+WORKDIR /ardupilot/work/ardupilot_gazebo
+
+ENTRYPOINT ["/bin/bash", "-c", "gz sim -s worlds/zephyr_runway.sdf"]
